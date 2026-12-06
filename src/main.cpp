@@ -579,6 +579,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         case WM_CREATE:
         {
+            // CreateWindowEx hasn't returned yet, but UpdateTitle below needs the handle
+            g_hwndMain = hwnd;
+
             // Capture initial DPI for the window's monitor
             HDC hdc      = GetDC(hwnd);
             g_currentDpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSY) : 96;
@@ -589,7 +592,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             g_editor.Create(hwnd, g_hInst);
             g_statusBar.Create(hwnd, g_hInst);
             g_statusBar.SetDpi(g_currentDpi);
-            g_findReplace.Initialize(hwnd, g_editor.GetHwnd());
+            g_findReplace.Initialize(hwnd, &g_editor);
 
             g_editor.SetFont(g_fontManager.GetFont());
             g_statusBar.SetZoom(g_fontManager.GetZoomPercent());

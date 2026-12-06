@@ -1,4 +1,5 @@
 #include "find.h"
+#include "editor.h"
 #include "msgbox.h"
 #include <string>
 
@@ -6,10 +7,15 @@ static constexpr int MAX_LINE_BUF = 1024;
 
 FindReplace::FindReplace() = default;
 
-void FindReplace::Initialize(HWND parent, HWND editor)
+void FindReplace::Initialize(HWND parent, const Editor *editor)
 {
     m_hwndParent = parent;
-    m_hwndEditor = editor;
+    m_editor     = editor;
+}
+
+HWND FindReplace::EditorHwnd() const
+{
+    return m_editor ? m_editor->GetHwnd() : nullptr;
 }
 
 UINT FindReplace::GetFindMessageId()
@@ -21,13 +27,13 @@ UINT FindReplace::GetFindMessageId()
 void FindReplace::PreFillFromSelection()
 {
     DWORD selStart = 0, selEnd = 0;
-    SendMessage(m_hwndEditor, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
+    SendMessage(EditorHwnd(), EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
     if(selStart == selEnd || (selEnd - selStart) >= 255)
         return;
 
-    int line      = (int)SendMessage(m_hwndEditor, EM_LINEFROMCHAR, selStart, 0);
-    int lineStart = (int)SendMessage(m_hwndEditor, EM_LINEINDEX, line, 0);
-    int lineLen   = (int)SendMessage(m_hwndEditor, EM_LINELENGTH, selStart, 0);
+    int line      = (int)SendMessage(EditorHwnd(), EM_LINEFROMCHAR, selStart, 0);
+    int lineStart = (int)SendMessage(EditorHwnd(), EM_LINEINDEX, line, 0);
+    int lineLen   = (int)SendMessage(EditorHwnd(), EM_LINELENGTH, selStart, 0);
     if(lineLen <= 0 || lineLen >= MAX_LINE_BUF)
         return;
 
@@ -35,7 +41,7 @@ void FindReplace::PreFillFromSelection()
     // EM_GETLINE requires the first WORD to contain the buffer size.
     // It does NOT null-terminate the result.
     *(WORD *)lineBuf = (WORD)_countof(lineBuf);
-    int got          = (int)SendMessage(m_hwndEditor, EM_GETLINE, line, (LPARAM)lineBuf);
+    int got          = (int)SendMessage(EditorHwnd(), EM_GETLINE, line, (LPARAM)lineBuf);
     if(got <= 0 || got >= MAX_LINE_BUF)
         return;
     lineBuf[got] = L'\0';
@@ -134,16 +140,16 @@ void FindReplace::DoFind(bool forward)
     if(m_findBuf[0] == L'\0')
         return;
 
-    int textLen = GetWindowTextLengthW(m_hwndEditor);
+    int textLen = GetWindowTextLengthW(EditorHwnd());
     if(textLen == 0)
         return;
 
     // Single text copy -- modified in-place for case-insensitive search
     std::wstring text((size_t)textLen, L'\0');
-    GetWindowTextW(m_hwndEditor, text.data(), textLen + 1);
+    GetWindowTextW(EditorHwnd(), text.data(), textLen + 1);
 
     DWORD selStart = 0, selEnd = 0;
-    SendMessage(m_hwndEditor, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
+    SendMessage(EditorHwnd(), EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
     if(selEnd > (DWORD)text.size())
         selEnd = (DWORD)text.size();
 
@@ -178,8 +184,8 @@ void FindReplace::DoFind(bool forward)
 
     if(pos != std::wstring::npos)
     {
-        SendMessage(m_hwndEditor, EM_SETSEL, (WPARAM)pos, (LPARAM)(pos + findLen));
-        SendMessage(m_hwndEditor, EM_SCROLLCARET, 0, 0);
+        SendMessage(EditorHwnd(), EM_SETSEL, (WPARAM)pos, (LPARAM)(pos + findLen));
+        SendMessage(EditorHwnd(), EM_SCROLLCARET, 0, 0);
     }
     else
     {
@@ -193,7 +199,7 @@ void FindReplace::DoFind(bool forward)
 void FindReplace::DoReplace()
 {
     DWORD selStart = 0, selEnd = 0;
-    SendMessage(m_hwndEditor, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
+    SendMessage(EditorHwnd(), EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
 
     if(selStart != selEnd)
     {
@@ -204,11 +210,11 @@ void FindReplace::DoReplace()
 
         if(selLen == (int)findLen && selLen < MAX_LINE_BUF)
         {
-            int line      = (int)SendMessage(m_hwndEditor, EM_LINEFROMCHAR, selStart, 0);
-            int lineStart = (int)SendMessage(m_hwndEditor, EM_LINEINDEX, line, 0);
+            int line      = (int)SendMessage(EditorHwnd(), EM_LINEFROMCHAR, selStart, 0);
+            int lineStart = (int)SendMessage(EditorHwnd(), EM_LINEINDEX, line, 0);
             wchar_t lineBuf[MAX_LINE_BUF];
             *(WORD *)lineBuf = (WORD)_countof(lineBuf);
-            int got          = (int)SendMessage(m_hwndEditor, EM_GETLINE, line, (LPARAM)lineBuf);
+            int got          = (int)SendMessage(EditorHwnd(), EM_GETLINE, line, (LPARAM)lineBuf);
             if(got <= 0 || got >= MAX_LINE_BUF)
             {
                 DoFind(true);
@@ -223,7 +229,7 @@ void FindReplace::DoReplace()
                                          : (_wcsnicmp(lineBuf + selOffset, m_findBuf, findLen) == 0);
 
                 if(matches)
-                    SendMessage(m_hwndEditor, EM_REPLACESEL, TRUE, (LPARAM)m_replaceBuf);
+                    SendMessage(EditorHwnd(), EM_REPLACESEL, TRUE, (LPARAM)m_replaceBuf);
             }
         }
     }
@@ -236,12 +242,12 @@ void FindReplace::DoReplaceAll()
     if(m_findBuf[0] == L'\0')
         return;
 
-    int textLen = GetWindowTextLengthW(m_hwndEditor);
+    int textLen = GetWindowTextLengthW(EditorHwnd());
     if(textLen == 0)
         return;
 
     std::wstring text((size_t)textLen, L'\0');
-    GetWindowTextW(m_hwndEditor, text.data(), textLen + 1);
+    GetWindowTextW(EditorHwnd(), text.data(), textLen + 1);
 
     size_t findLen = wcslen(m_findBuf);
     bool matchCase = (m_fr.Flags & FR_MATCHCASE) != 0;
@@ -286,7 +292,7 @@ void FindReplace::DoReplaceAll()
     HWND owner = m_hwndDialog ? m_hwndDialog : m_hwndParent;
     if(count > 0)
     {
-        SetWindowTextW(m_hwndEditor, result.c_str());
+        SetWindowTextW(EditorHwnd(), result.c_str());
 
         wchar_t msg[64];
         swprintf_s(msg, L"Replaced %d occurrence(s).", count);

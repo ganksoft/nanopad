@@ -2,12 +2,14 @@
 #include <windows.h>
 #include <commdlg.h>
 
+class Editor;
+
 class FindReplace
 {
   public:
     FindReplace();
 
-    void Initialize(HWND parent, HWND editor);
+    void Initialize(HWND parent, const Editor *editor);
     void ShowFind();
     void ShowReplace();
     void FindNext(bool forward);
@@ -25,8 +27,11 @@ class FindReplace
     void DoReplaceAll();
     void PreFillFromSelection();
 
+    // Looked up on each use: toggling word wrap recreates the EDIT control.
+    HWND EditorHwnd() const;
+
     HWND m_hwndParent         = nullptr;
-    HWND m_hwndEditor         = nullptr;
+    const Editor *m_editor    = nullptr;
     HWND m_hwndDialog         = nullptr;
     FINDREPLACEW m_fr         = {};
     wchar_t m_findBuf[256]    = {};
