@@ -6,6 +6,12 @@ This project follows a simple changelog format inspired by Keep a Changelog.
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-06
+
+### Fixed
+- Find, Find Next, and Replace work again after toggling Word Wrap. Previously they silently did nothing until Nanopad was restarted.
+- A document restored after a crash or restart now shows "*Untitled - Nanopad" (or its file name) in the title bar instead of just "Nanopad".
+
 ## [1.3.3] - 2026-11-04
 
 ### Fixed
